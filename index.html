@@ -1,0 +1,1145 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>בונה ציר זמן</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111c31;
+      --panel2: #17233a;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --line: #334155;
+      --accent: #38bdf8;
+      --danger: #fb7185;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --chip: #26364f;
+      --input: #0b1221;
+      --shadow: 0 20px 60px rgba(0,0,0,.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      background: radial-gradient(circle at top right, #1e3a5f, var(--bg) 45%);
+      color: var(--text);
+    }
+    header {
+      padding: 24px 26px 14px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    h1 { margin: 0 0 6px; font-size: 26px; }
+    .sub { color: var(--muted); font-size: 14px; max-width: 780px; line-height: 1.55; }
+    .top-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    button, select, input, textarea {
+      font: inherit;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: var(--input);
+      color: var(--text);
+      outline: none;
+    }
+    button {
+      cursor: pointer;
+      padding: 10px 13px;
+      background: linear-gradient(180deg, #1f3659, #14233a);
+      transition: .15s transform, .15s filter;
+      white-space: nowrap;
+    }
+    button:hover { filter: brightness(1.12); transform: translateY(-1px); }
+    button.primary { background: linear-gradient(180deg, #0ea5e9, #0369a1); border-color: rgba(14,165,233,.7); }
+    button.danger { background: linear-gradient(180deg, #be123c, #7f1d1d); }
+    button.ghost { background: rgba(255,255,255,.05); }
+    main { padding: 18px 26px 28px; }
+    .controls {
+      display: grid;
+      grid-template-columns: minmax(220px, 1fr) 180px 160px auto;
+      gap: 10px;
+      margin-bottom: 14px;
+      align-items: center;
+    }
+    input, select, textarea { padding: 10px 12px; width: 100%; }
+    textarea { min-height: 170px; resize: vertical; line-height: 1.45; direction:ltr; text-align:left; }
+    label { color: var(--muted); font-size: 13px; display:block; margin-bottom: 6px; }
+    .timeline-card {
+      background: rgba(15,23,42,.72);
+      border: 1px solid rgba(255,255,255,.09);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .timeline-head {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.03);
+      flex-wrap: wrap;
+    }
+    .legend { display:flex; flex-wrap:wrap; gap:8px; font-size:13px; color:var(--muted); }
+    .legend span { display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,.04); padding:6px 9px; border-radius:999px; }
+    .swatch { width:12px; height:12px; border-radius:50%; display:inline-block; }
+    .timeline-wrap {
+      overflow: auto;
+      direction: ltr;
+      background:
+        linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px) 0 0 / 80px 100%,
+        linear-gradient(180deg, rgba(255,255,255,.022) 1px, transparent 1px) 0 0 / 100% 60px;
+    }
+    .timeline-inner {
+      position: relative;
+      min-height: 620px;
+      direction: ltr;
+    }
+    .axis-line {
+      position:absolute;
+      left:0;
+      right:0;
+      height:2px;
+      background:linear-gradient(90deg, rgba(148,163,184,.28), rgba(226,232,240,.75), rgba(148,163,184,.28));
+      box-shadow:0 0 0 1px rgba(255,255,255,.03);
+    }
+    .tick {
+      position:absolute;
+      top:0;
+      bottom:0;
+      width:1px;
+      background:rgba(148,163,184,.14);
+    }
+    .tick-label {
+      position:absolute;
+      top:12px;
+      transform:translateX(-50%);
+      color:#cbd5e1;
+      font-size:12px;
+      white-space:nowrap;
+      direction:rtl;
+      background:rgba(15,23,42,.7);
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.06);
+    }
+    .item {
+      position:absolute;
+      direction: rtl;
+      text-align: right;
+      cursor: pointer;
+      user-select: none;
+      z-index: 5;
+    }
+    .bg-connector {
+      position:absolute;
+      width:2px;
+      background:rgba(148,163,184,.42);
+      border-radius:999px;
+      z-index:1;
+      pointer-events:none;
+    }
+    .item .anchor-dot {
+      position:absolute;
+      left:50%;
+      transform:translateX(-50%);
+      width:16px;
+      height:16px;
+      border-radius:50%;
+      border:3px solid #e5e7eb;
+      box-shadow:0 8px 18px rgba(0,0,0,.33);
+      z-index:2;
+    }
+    .period-box {
+      position:absolute;
+      inset-inline: 0;
+      border-radius:999px;
+      padding:0 16px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:10px;
+      font-weight:700;
+      font-size:14px;
+      color:white;
+      border:1px solid rgba(255,255,255,.22);
+      box-shadow:0 10px 28px rgba(0,0,0,.28);
+      overflow:hidden;
+      min-width:30px;
+      text-align:center;
+      z-index:3;
+    }
+    .period-box strong {
+      display:block;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+      max-width:100%;
+    }
+    .event-card {
+      position:absolute;
+      inset-inline:0;
+      background:#0f172a;
+      border:1px solid rgba(255,255,255,.12);
+      border-radius:16px;
+      padding:10px 11px;
+      color:#f8fafc;
+      font-size:13px;
+      line-height:1.2;
+      box-shadow:0 10px 24px rgba(0,0,0,.22);
+      backdrop-filter: blur(6px);
+      z-index:3;
+    }
+    .event-card strong {
+      display:block;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+      max-width:100%;
+    }
+    .date-small {
+      display:block;
+      color:#cbd5e1;
+      font-size:11px;
+      font-weight:500;
+      margin-top:4px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .side {
+      position: fixed;
+      inset: 0 0 0 auto;
+      width: min(470px, 100vw);
+      background: rgba(10,15,28,.96);
+      border-right: 1px solid rgba(255,255,255,.08);
+      box-shadow: -30px 0 70px rgba(0,0,0,.45);
+      transform: translateX(105%);
+      transition: .2s transform;
+      z-index: 10;
+      display:flex;
+      flex-direction:column;
+    }
+    .side.open { transform: translateX(0); }
+    .side-header { padding:18px 18px 12px; border-bottom:1px solid rgba(255,255,255,.08); display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    .side-body { padding: 16px 18px 24px; overflow:auto; }
+    .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .full { grid-column: 1 / -1; }
+    .checkrow { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; margin-top:8px; }
+    .checkrow input { width:auto; }
+    .modal-backdrop {
+      position: fixed; inset:0; background: rgba(0,0,0,.62); z-index:20; display:none; align-items:center; justify-content:center; padding:18px;
+    }
+    .modal-backdrop.open { display:flex; }
+    .modal {
+      width:min(850px, 100%); max-height:90vh; overflow:auto;
+      background:#0b1221; border:1px solid rgba(255,255,255,.12); border-radius:24px; box-shadow:var(--shadow);
+      padding:18px;
+    }
+    .modal h2 { margin:0 0 12px; }
+    .category-list { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
+    .category-row {
+      display:grid;
+      grid-template-columns: minmax(140px, 1fr) 110px auto;
+      gap:10px;
+      align-items:center;
+      background:rgba(255,255,255,.03);
+      border:1px solid rgba(255,255,255,.08);
+      border-radius:16px;
+      padding:10px;
+    }
+    .category-row .mini-danger { padding:10px 12px; }
+    .modal-actions, .form-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+    .note { color:var(--muted); font-size:13px; line-height:1.45; }
+    .empty { padding:60px 20px; color:var(--muted); text-align:center; direction:rtl; }
+    .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; background:rgba(255,255,255,.06); color:#cbd5e1; font-size:12px; }
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; z-index: 30;
+      background:#052e16; border:1px solid rgba(34,197,94,.5); color:#dcfce7;
+      padding:10px 13px; border-radius:14px; box-shadow:var(--shadow); display:none;
+    }
+    .toast.show { display:block; }
+    @media (max-width: 800px) {
+      .controls { grid-template-columns:1fr; }
+      header, main { padding-right: 14px; padding-left: 14px; }
+      .form-grid { grid-template-columns:1fr; }
+      .category-row { grid-template-columns:1fr; }
+    }
+    @media print {
+      body { background:white; color:black; }
+      header, .controls, .timeline-head, .side, .modal-backdrop, .toast { display:none !important; }
+      main { padding:0; }
+      .timeline-card { border:0; box-shadow:none; }
+      .timeline-wrap { overflow: visible; background:white; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>בונה ציר זמן</h1>
+      <div class="sub">כלי לעריכת צירי זמן מכל סוג: קטגוריות, תקופות, אירועים, ייבוא/ייצוא JSON ושמירה אוטומטית בדפדפן.</div>
+    </div>
+    <div class="top-actions">
+      <button class="primary" id="addBtn">+ אירוע / תקופה</button>
+      <button id="exportBtn">העתק JSON</button>
+      <button id="importBtn">ייבוא JSON</button>
+      <button id="manageCategoriesBtn">נהל קטגוריות</button>
+      <button id="svgBtn">הורד SVG</button>
+      <button id="printBtn">הדפס / PDF</button>
+      <button class="danger" id="clearBtn">נקה הכול</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="controls">
+      <input id="search" placeholder="חיפוש לפי כותרת / תיאור / מקור..." />
+      <select id="categoryFilter"><option value="">כל הקטגוריות</option></select>
+      <select id="kindFilter">
+        <option value="">אירועים ותקופות</option>
+        <option value="period">רק תקופות</option>
+        <option value="event">רק אירועים</option>
+      </select>
+      <button class="ghost" id="resetSampleBtn">אפס לריק</button>
+    </div>
+
+    <section class="timeline-card">
+      <div class="timeline-head">
+        <div>
+          <strong id="countText"></strong>
+          <span class="pill" id="rangeText"></span>
+        </div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="timeline-wrap" id="timelineWrap">
+        <div class="timeline-inner" id="timelineInner"></div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="side" id="side">
+    <div class="side-header">
+      <strong id="sideTitle">פריט</strong>
+      <button class="ghost" id="closeSideBtn">סגור</button>
+    </div>
+    <div class="side-body">
+      <div class="form-grid">
+        <div class="full">
+          <label>כותרת</label>
+          <input id="fTitle" />
+        </div>
+        <div>
+          <label>סוג</label>
+          <select id="fKind">
+            <option value="event">אירוע</option>
+            <option value="period">תקופה</option>
+          </select>
+        </div>
+        <div>
+          <label>קטגוריה</label>
+          <input id="fCategory" list="categoryList" />
+          <datalist id="categoryList"></datalist>
+        </div>
+        <div>
+          <label>שנת התחלה</label>
+          <input id="fStart" type="number" placeholder="למשל 586" />
+          <div class="checkrow"><input id="fStartBce" type="checkbox" /> <span>לפנה״ס</span></div>
+          <div class="checkrow"><input id="fStartApprox" type="checkbox" /> <span>משוער</span></div>
+        </div>
+        <div>
+          <label>שנת סיום</label>
+          <input id="fEnd" type="number" placeholder="ריק לאירוע נקודתי" />
+          <div class="checkrow"><input id="fEndBce" type="checkbox" /> <span>לפנה״ס</span></div>
+          <div class="checkrow"><input id="fEndApprox" type="checkbox" /> <span>משוער</span></div>
+        </div>
+        <div class="full">
+          <label>תווית תאריך ידנית, אופציונלי</label>
+          <input id="fDateLabel" placeholder="למשל: המאה ה־6 לפנה״ס / בערך 200 לספירה" />
+        </div>
+        <div>
+          <label>צבע</label>
+          <input id="fColor" type="color" value="#38bdf8" />
+        </div>
+        <div>
+          <label>חשיבות</label>
+          <select id="fWeight">
+            <option value="1">רגיל</option>
+            <option value="2">חשוב</option>
+            <option value="3">מרכזי</option>
+          </select>
+        </div>
+        <div class="full">
+          <label>תיאור קצר</label>
+          <textarea id="fDescription" dir="rtl" style="text-align:right; min-height:100px"></textarea>
+        </div>
+        <div class="full">
+          <label>מקור / הערה</label>
+          <input id="fSource" />
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="primary" id="saveItemBtn">שמור</button>
+        <button class="danger" id="deleteItemBtn">מחק</button>
+        <button class="ghost" id="duplicateItemBtn">שכפל</button>
+      </div>
+      <p class="note">טיפ: בשביל תקופה לא ודאית, כתוב שנה משוערת למיקום על הציר, וסמן “משוער” או הוסף תווית ידנית.</p>
+    </div>
+  </aside>
+
+  <div class="modal-backdrop" id="jsonModal">
+    <div class="modal">
+      <h2 id="jsonModalTitle">JSON</h2>
+      <p class="note" id="jsonModalNote"></p>
+      <textarea id="jsonText"></textarea>
+      <div class="modal-actions">
+        <button class="primary" id="copyJsonBtn">העתק</button>
+        <button class="primary" id="applyImportBtn">ייבא ושמור</button>
+        <button class="ghost" id="closeJsonModalBtn">סגור</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="categoriesModal">
+    <div class="modal">
+      <h2>ניהול קטגוריות</h2>
+      <p class="note">כאן אפשר ליצור קטגוריות חדשות, לשנות שם, לשנות צבע ולמחוק. מחיקת קטגוריה תשאיר את הפריטים שלה ללא קטגוריה.</p>
+      <div class="modal-actions">
+        <button class="primary" id="addCategoryRowBtn">+ קטגוריה</button>
+      </div>
+      <div class="category-list" id="categoriesList"></div>
+      <div class="modal-actions">
+        <button class="primary" id="saveCategoriesBtn">שמור קטגוריות</button>
+        <button class="ghost" id="closeCategoriesModalBtn">סגור</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'general-timeline-builder-v4';
+const COLORS = {
+  'רקע עולמי': '#64748b',
+  'ישראל ויהודה': '#0ea5e9',
+  'אימפריות': '#f97316',
+  'טקסטים': '#a855f7',
+  'הלכה ומנהגים': '#22c55e',
+  'פילוסופיה': '#eab308',
+  'אישים': '#ec4899',
+  'חורבן ומרד': '#ef4444'
+};
+function sampleCategories(){
+  return Object.entries(COLORS).map(([name,color]) => ({ name, color }));
+}
+function defaultCategoriesFromItems(items=[]){
+  const map = new Map();
+  for (const item of items) {
+    const name = (item.category || 'כללי').trim() || 'כללי';
+    if (!map.has(name)) map.set(name, item.color || COLORS[name] || '#38bdf8');
+  }
+  if (!map.size) map.set('כללי', COLORS['כללי'] || '#38bdf8');
+  if (!map.has('כללי')) map.set('כללי', COLORS['כללי'] || '#38bdf8');
+  return [...map.entries()].map(([name,color]) => ({ name, color }));
+}
+
+const SAMPLE = {
+  version: 1,
+  title: 'ציר זמן',
+  categories: [],
+  items: []
+};
+let data = loadData();
+let selectedId = null;
+let mode = 'export';
+
+const el = id => document.getElementById(id);
+const timelineInner = el('timelineInner');
+
+function uid(){ return 'i' + Math.random().toString(36).slice(2,10); }
+function clone(obj){ return JSON.parse(JSON.stringify(obj)); }
+function loadData(){
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return normalizeData(JSON.parse(saved));
+  } catch(e) {}
+  return clone(SAMPLE);
+}
+function saveData(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+function normalizeCategories(categories, items){
+  const map = new Map();
+  if (Array.isArray(categories)) {
+    for (const cat of categories) {
+      const name = String(cat?.name || '').trim();
+      if (!name) continue;
+      map.set(name, String(cat.color || COLORS[name] || '#38bdf8'));
+    }
+  }
+  for (const item of items) {
+    const name = String(item.category || '').trim();
+    if (!name) continue;
+    if (!map.has(name)) map.set(name, item.color || COLORS[name] || '#38bdf8');
+  }
+  return [...map.entries()].map(([name,color]) => ({ name, color }));
+}
+function getCategoryColor(name){
+  if (!name) return '#38bdf8';
+  return data.categories.find(c => c.name === name)?.color || COLORS[name] || '#38bdf8';
+}
+function ensureCategoryExists(name, color){
+  const clean = String(name || '').trim();
+  if (!clean) return '';
+  const found = data.categories.find(c => c.name === clean);
+  if (found) return clean;
+  data.categories.push({ name: clean, color: color || COLORS[clean] || '#38bdf8' });
+  return clean;
+}
+function normalizeData(d){
+  if (!d || !Array.isArray(d.items)) return clone(SAMPLE);
+  d.version = d.version || 1;
+  d.title = d.title || 'ציר זמן';
+  d.items = d.items.map(x => ({
+    id: x.id || uid(),
+    title: x.title || 'ללא כותרת',
+    kind: x.kind === 'period' ? 'period' : 'event',
+    start: Number(x.start),
+    end: x.end === '' || x.end === null || x.end === undefined ? undefined : Number(x.end),
+    startApprox: !!x.startApprox,
+    endApprox: !!x.endApprox,
+    dateLabel: x.dateLabel || '',
+    category: String(x.category || '').trim(),
+    color: x.color || COLORS[x.category] || '#38bdf8',
+    weight: Number(x.weight || 1),
+    description: x.description || '',
+    source: x.source || ''
+  })).filter(x => Number.isFinite(x.start));
+  d.categories = normalizeCategories(d.categories, d.items);
+  return d;
+}
+function signedFromFields(yearId, bceId){
+  const raw = el(yearId).value.trim();
+  if (!raw) return undefined;
+  const n = Math.abs(Number(raw));
+  if (!Number.isFinite(n)) return undefined;
+  return el(bceId).checked ? -n : n;
+}
+function fillYearFields(prefix, signed){
+  if (signed === undefined || signed === null || !Number.isFinite(Number(signed))) {
+    el(prefix).value = '';
+    el(prefix+'Bce').checked = false;
+    return;
+  }
+  el(prefix).value = Math.abs(Number(signed));
+  el(prefix+'Bce').checked = Number(signed) < 0;
+}
+function formatYear(y){
+  y = Number(y);
+  if (y < 0) return `${Math.abs(y).toLocaleString('he-IL')} לפנה״ס`;
+  return `${y.toLocaleString('he-IL')} לספירה`;
+}
+function formatDate(item){
+  if (item.dateLabel) return item.dateLabel;
+  const s = `${item.startApprox ? 'בערך ' : ''}${formatYear(item.start)}`;
+  if (item.kind === 'period' && Number.isFinite(item.end)) {
+    return `${s} - ${item.endApprox ? 'בערך ' : ''}${formatYear(item.end)}`;
+  }
+  return s;
+}
+function getFilteredItems(){
+  const q = el('search').value.trim().toLowerCase();
+  const cat = el('categoryFilter').value;
+  const kind = el('kindFilter').value;
+  return data.items.filter(item => {
+    const text = `${item.title} ${item.description} ${item.source} ${item.category}`.toLowerCase();
+    const categoryOk = !cat || (cat === '__none__' ? !item.category : item.category === cat);
+    return (!q || text.includes(q)) && categoryOk && (!kind || item.kind === kind);
+  });
+}
+function displayStart(item){ return Number(item.start); }
+function displayEnd(item){
+  if (item.kind === 'period' && Number.isFinite(item.end)) return Number(item.end);
+  return Number(item.start);
+}
+function yearBounds(items){
+  if (!items.length) return {min:-1000, max:2000};
+  let min = Math.min(...items.map(displayStart));
+  let max = Math.max(...items.map(displayEnd));
+  const pad = Math.max(60, Math.round((max-min)*0.04));
+  return {min:min-pad, max:max+pad};
+}
+function niceStep(range){
+  if (range > 4000) return 500;
+  if (range > 1800) return 250;
+  if (range > 800) return 100;
+  if (range > 250) return 50;
+  return 10;
+}
+function getItemSpan(item, x){
+  const startX = x(displayStart(item));
+  if (item.kind === 'period') {
+    const endX = x(displayEnd(item));
+    const minW = item.weight >= 3 ? 170 : item.weight >= 2 ? 145 : 120;
+    const width = Math.max(minW, endX - startX);
+    return { startX, left: startX, right: startX + width, width };
+  }
+  const width = item.weight >= 3 ? 220 : item.weight >= 2 ? 204 : 188;
+  return { startX, left: startX - width / 2, right: startX + width / 2, width };
+}
+function assignTracks(items, x){
+  const measured = items.map(item => ({ item, span: getItemSpan(item, x) }))
+    .sort((a,b) => a.span.left - b.span.left || a.span.right - b.span.right);
+  const ends = { top: [], bottom: [] };
+  let flip = 0;
+  const placed = [];
+
+  for (const { item, span } of measured) {
+    const gap = item.kind === 'event' ? 18 : 14;
+    const firstFreeLane = side => {
+      const lanes = ends[side];
+      for (let i = 0; i < lanes.length; i++) {
+        if (lanes[i] + gap < span.left) return i;
+      }
+      return lanes.length;
+    };
+
+    const topLane = firstFreeLane('top');
+    const bottomLane = firstFreeLane('bottom');
+    let side;
+
+    if (topLane < bottomLane) side = 'top';
+    else if (bottomLane < topLane) side = 'bottom';
+    else if (ends.top.length < ends.bottom.length) side = 'top';
+    else if (ends.bottom.length < ends.top.length) side = 'bottom';
+    else side = (flip++ % 2 === 0) ? 'top' : 'bottom';
+
+    const lane = side === 'top' ? topLane : bottomLane;
+    if (lane === ends[side].length) ends[side].push(span.right);
+    else ends[side][lane] = span.right;
+
+    placed.push({ ...item, side, lane, span });
+  }
+
+  return { placed, topLanes: ends.top.length, bottomLanes: ends.bottom.length };
+}
+function updateCategories(){
+  data.categories = normalizeCategories(data.categories, data.items);
+  const cats = [...data.categories].sort((a,b)=>a.name.localeCompare(b.name,'he'));
+  const hasNoCategory = data.items.some(i => !i.category);
+  const current = el('categoryFilter').value;
+
+  el('categoryFilter').innerHTML =
+    '<option value="">כל הקטגוריות</option>' +
+    cats.map(c=>`<option value="${escapeAttr(c.name)}">${escapeHtml(c.name)}</option>`).join('') +
+    (hasNoCategory ? '<option value="__none__">ללא קטגוריה</option>' : '');
+
+  const validValues = new Set(['', '__none__', ...cats.map(c=>c.name)]);
+  el('categoryFilter').value = validValues.has(current) ? current : '';
+
+  el('categoryList').innerHTML = cats.map(c=>`<option value="${escapeAttr(c.name)}"></option>`).join('');
+  el('legend').innerHTML = cats.map(c=>`<span><i class="swatch" style="background:${escapeAttr(c.color)}"></i>${escapeHtml(c.name)}</span>`).join('');
+}
+function render(){
+  updateCategories();
+  const items = getFilteredItems();
+  const {min, max} = yearBounds(items);
+  const range = max - min || 1;
+  const pxPerYear = Math.max(0.28, Math.min(1.25, 2400 / range));
+  const width = Math.max(1200, Math.round(range * pxPerYear));
+  const leftPad = 80;
+  const x = year => leftPad + (year - min) * pxPerYear;
+
+  const {placed, topLanes, bottomLanes} = assignTracks(items, x);
+  const laneHeight = 98;
+  const topLabelArea = 54;
+  const axisGap = 26;
+  const topCount = Math.max(1, topLanes);
+  const bottomCount = Math.max(1, bottomLanes);
+  const axisY = topLabelArea + topCount * laneHeight;
+  const height = axisY + bottomCount * laneHeight + 84;
+
+  timelineInner.style.width = `${width + leftPad*2}px`;
+  timelineInner.style.height = `${height}px`;
+  timelineInner.innerHTML = '';
+
+  const addConnector = (cx, y1, y2) => {
+    const top = Math.min(y1, y2);
+    const h = Math.abs(y2 - y1);
+    if (h < 2) return;
+    const line = document.createElement('div');
+    line.className = 'bg-connector';
+    line.style.left = `${cx - 1}px`;
+    line.style.top = `${top}px`;
+    line.style.height = `${h}px`;
+    timelineInner.appendChild(line);
+  };
+
+  const axis = document.createElement('div');
+  axis.className = 'axis-line';
+  axis.style.top = `${axisY}px`;
+  timelineInner.appendChild(axis);
+
+  const step = niceStep(range);
+  const firstTick = Math.ceil(min / step) * step;
+  for (let y = firstTick; y <= max; y += step) {
+    if (y === 0) continue;
+    const tick = document.createElement('div');
+    tick.className = 'tick';
+    tick.style.left = `${x(y)}px`;
+    timelineInner.appendChild(tick);
+
+    const label = document.createElement('div');
+    label.className = 'tick-label';
+    label.style.left = `${x(y)}px`;
+    label.textContent = formatYear(y);
+    timelineInner.appendChild(label);
+  }
+
+  if (!items.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = 'אין פריטים עדיין. לחץ על “+ אירוע / תקופה” או צור קטגוריות.';
+    timelineInner.appendChild(empty);
+  }
+
+  // connectors first, cards later
+  for (const item of placed) {
+    if (item.kind === 'period') {
+      const barH = item.weight >= 3 ? 48 : item.weight >= 2 ? 44 : 38;
+      const connectorH = axisGap + item.lane * laneHeight;
+      const cx = item.span.left + item.span.width / 2;
+      if (item.side === 'top') {
+        const top = axisY - connectorH - barH;
+        addConnector(cx, top + barH, axisY);
+      } else {
+        const top = axisY + connectorH;
+        addConnector(cx, axisY, top);
+      }
+    } else {
+      const cardH = item.weight >= 3 ? 68 : item.weight >= 2 ? 64 : 60;
+      const dotSize = 18;
+      const dotOffset = dotSize / 2;
+      const connectorH = axisGap + item.lane * laneHeight;
+      const cx = item.span.startX;
+
+      if (item.side === 'top') {
+        const totalH = cardH + 8 + connectorH + dotSize;
+        const nodeTop = axisY - totalH + dotOffset;
+        addConnector(cx, nodeTop + cardH + 8, axisY - dotOffset);
+      } else {
+        const nodeTop = axisY - dotOffset;
+        const cardTop = nodeTop + dotSize + connectorH + 8;
+        addConnector(cx, axisY + dotOffset, cardTop);
+      }
+    }
+  }
+
+  for (const item of placed) {
+    const node = document.createElement('div');
+    node.className = `item ${item.kind === 'period' ? 'period-item' : 'event-item'}`;
+    node.dataset.id = item.id;
+    node.title = `${item.title}\n${formatDate(item)}`;
+    node.onclick = () => openItem(item.id);
+
+    if (item.kind === 'period') {
+      const widthPx = item.span.width;
+      const barH = item.weight >= 3 ? 48 : item.weight >= 2 ? 44 : 38;
+      const connectorH = axisGap + item.lane * laneHeight;
+      node.style.left = `${item.span.left}px`;
+      node.style.width = `${widthPx}px`;
+      node.style.height = `${barH}px`;
+
+      const box = document.createElement('div');
+      box.className = 'period-box';
+      box.style.top = '0';
+      box.style.height = `${barH}px`;
+      box.style.background = `linear-gradient(90deg, ${item.color || '#38bdf8'}, ${shade(item.color || '#38bdf8', -25)})`;
+      box.innerHTML = `<div><strong>${escapeHtml(item.title)}</strong><span class="date-small">${escapeHtml(formatDate(item))}</span></div>`;
+
+      if (item.side === 'top') node.style.top = `${axisY - connectorH - barH}px`;
+      else node.style.top = `${axisY + connectorH}px`;
+
+      node.appendChild(box);
+    } else {
+      const cardW = item.span.width;
+      const cardH = item.weight >= 3 ? 68 : item.weight >= 2 ? 64 : 60;
+      const dotSize = 18;
+      const dotOffset = dotSize / 2;
+      const connectorH = axisGap + item.lane * laneHeight;
+      node.style.left = `${item.span.startX - cardW/2}px`;
+      node.style.width = `${cardW}px`;
+
+      const dot = document.createElement('div');
+      dot.className = 'anchor-dot';
+      dot.style.background = item.color || '#38bdf8';
+
+      const card = document.createElement('div');
+      card.className = 'event-card';
+      card.style.height = `${cardH}px`;
+      card.innerHTML = `<strong>${escapeHtml(item.title)}</strong><span class="date-small">${escapeHtml(formatDate(item))}</span>`;
+
+      if (item.side === 'top') {
+        const totalH = cardH + 8 + connectorH + dotSize;
+        node.style.top = `${axisY - totalH + dotOffset}px`;
+        node.style.height = `${totalH}px`;
+        card.style.top = '0';
+        dot.style.top = `${totalH - dotSize}px`;
+      } else {
+        const totalH = dotSize + connectorH + 8 + cardH;
+        node.style.top = `${axisY - dotOffset}px`;
+        node.style.height = `${totalH}px`;
+        dot.style.top = '0';
+        card.style.top = `${dotSize + connectorH + 8}px`;
+      }
+
+      node.appendChild(dot);
+      node.appendChild(card);
+    }
+
+    timelineInner.appendChild(node);
+  }
+
+  el('countText').textContent = `${items.length} פריטים`;
+  el('rangeText').textContent = items.length ? `${formatYear(Math.round(min))} - ${formatYear(Math.round(max))}` : 'ציר ריק';
+}
+function openItem(id){
+  selectedId = id;
+  const item = data.items.find(x=>x.id===id);
+  if (!item) return;
+  el('sideTitle').textContent = item.title || 'פריט';
+  el('fTitle').value = item.title || '';
+  el('fKind').value = item.kind || 'event';
+  el('fCategory').value = item.category || '';
+  fillYearFields('fStart', item.start);
+  fillYearFields('fEnd', item.end);
+  el('fStartApprox').checked = !!item.startApprox;
+  el('fEndApprox').checked = !!item.endApprox;
+  el('fDateLabel').value = item.dateLabel || '';
+  el('fColor').value = item.color || getCategoryColor(item.category) || '#38bdf8';
+  el('fWeight').value = String(item.weight || 1);
+  el('fDescription').value = item.description || '';
+  el('fSource').value = item.source || '';
+  el('deleteItemBtn').style.display = 'inline-block';
+  el('duplicateItemBtn').style.display = 'inline-block';
+  el('side').classList.add('open');
+}
+function newItem(){
+  selectedId = null;
+  el('sideTitle').textContent = 'פריט חדש';
+  el('fTitle').value = '';
+  el('fKind').value = 'event';
+  el('fCategory').value = '';
+  fillYearFields('fStart', -586);
+  fillYearFields('fEnd', undefined);
+  el('fStartApprox').checked = false;
+  el('fEndApprox').checked = false;
+  el('fDateLabel').value = '';
+  el('fColor').value = '#38bdf8';
+  el('fWeight').value = '1';
+  el('fDescription').value = '';
+  el('fSource').value = '';
+  el('deleteItemBtn').style.display = 'none';
+  el('duplicateItemBtn').style.display = 'none';
+  el('side').classList.add('open');
+}
+function collectForm(){
+  const title = el('fTitle').value.trim() || 'ללא כותרת';
+  const kind = el('fKind').value;
+  const start = signedFromFields('fStart','fStartBce');
+  let end = signedFromFields('fEnd','fEndBce');
+  if (!Number.isFinite(start)) throw new Error('חסרה שנת התחלה תקינה');
+  if (kind === 'event') end = undefined;
+  if (kind === 'period' && end === undefined) end = start + 1;
+  if (Number.isFinite(end) && end < start) throw new Error('שנת הסיום חייבת להיות אחרי שנת ההתחלה');
+  const category = ensureCategoryExists(el('fCategory').value.trim(), el('fColor').value);
+  return {
+    id: selectedId || uid(), title, kind, start, end,
+    startApprox: el('fStartApprox').checked,
+    endApprox: el('fEndApprox').checked,
+    dateLabel: el('fDateLabel').value.trim(),
+    category,
+    color: el('fColor').value || getCategoryColor(category) || '#38bdf8',
+    weight: Number(el('fWeight').value || 1),
+    description: el('fDescription').value.trim(),
+    source: el('fSource').value.trim()
+  };
+}
+function saveItem(){
+  try {
+    const item = collectForm();
+    const idx = data.items.findIndex(x=>x.id===item.id);
+    if (idx >= 0) data.items[idx] = item; else data.items.push(item);
+    saveData(); render(); openItem(item.id); toast('נשמר');
+  } catch(e) { toast(e.message || 'שגיאה', true); }
+}
+function deleteItem(){
+  if (!selectedId) return;
+  if (!confirm('למחוק את הפריט הזה?')) return;
+  data.items = data.items.filter(x=>x.id!==selectedId);
+  selectedId = null;
+  saveData(); render(); el('side').classList.remove('open'); toast('נמחק');
+}
+function duplicateItem(){
+  const item = data.items.find(x=>x.id===selectedId);
+  if (!item) return;
+  const copy = {...clone(item), id: uid(), title: item.title + ' - עותק'};
+  data.items.push(copy);
+  saveData(); render(); openItem(copy.id); toast('שוכפל');
+}
+function openJsonExport(){
+  mode='export';
+  el('jsonModalTitle').textContent = 'ייצוא JSON';
+  el('jsonModalNote').textContent = 'זה כל הדאטה שלך. אפשר להעתיק ולשמור בקובץ טקסט, או להדביק אותו אחר כך בייבוא.';
+  el('jsonText').value = JSON.stringify(data, null, 2);
+  el('copyJsonBtn').style.display = 'inline-block';
+  el('applyImportBtn').style.display = 'none';
+  el('jsonModal').classList.add('open');
+  setTimeout(()=>el('jsonText').select(), 50);
+}
+function openJsonImport(){
+  mode='import';
+  el('jsonModalTitle').textContent = 'ייבוא JSON';
+  el('jsonModalNote').textContent = 'הדבק כאן JSON שיוצא מהכלי הזה. הייבוא יחליף את כל מה שיש כרגע בדפדפן.';
+  el('jsonText').value = '';
+  el('copyJsonBtn').style.display = 'none';
+  el('applyImportBtn').style.display = 'inline-block';
+  el('jsonModal').classList.add('open');
+}
+async function copyJson(){
+  try {
+    await navigator.clipboard.writeText(el('jsonText').value);
+    toast('הועתק');
+  } catch(e) {
+    el('jsonText').select(); document.execCommand('copy'); toast('הועתק');
+  }
+}
+function applyImport(){
+  try {
+    const parsed = JSON.parse(el('jsonText').value);
+    data = normalizeData(parsed);
+    saveData(); render(); el('jsonModal').classList.remove('open'); toast('יובא ונשמר');
+  } catch(e) { toast('JSON לא תקין', true); }
+}
+function renderCategoriesEditor(){
+  const list = el('categoriesList');
+  const cats = [...(data.categories || [])].sort((a,b)=>a.name.localeCompare(b.name,'he'));
+  list.innerHTML = '';
+  for (const cat of cats) {
+    const row = document.createElement('div');
+    row.className = 'category-row';
+    row.dataset.oldName = cat.name;
+    row.innerHTML = `
+      <input class="cat-name" placeholder="שם קטגוריה" value="${escapeAttr(cat.name)}" />
+      <input class="cat-color" type="color" value="${escapeAttr(cat.color || '#38bdf8')}" />
+      <button class="danger mini-danger" type="button">מחק</button>
+    `;
+    row.querySelector('button').onclick = () => row.remove();
+    list.appendChild(row);
+  }
+}
+function openCategoriesModal(){
+  renderCategoriesEditor();
+  el('categoriesModal').classList.add('open');
+}
+function addCategoryRow(name='', color='#38bdf8'){
+  const row = document.createElement('div');
+  row.className = 'category-row';
+  row.dataset.oldName = '';
+  row.innerHTML = `
+    <input class="cat-name" placeholder="שם קטגוריה" value="${escapeAttr(name)}" />
+    <input class="cat-color" type="color" value="${escapeAttr(color)}" />
+    <button class="danger mini-danger" type="button">מחק</button>
+  `;
+  row.querySelector('button').onclick = () => row.remove();
+  el('categoriesList').appendChild(row);
+}
+function saveCategories(){
+  const rows = [...document.querySelectorAll('#categoriesList .category-row')];
+  const mapping = new Map();
+  const newCategories = [];
+  const seen = new Set();
+
+  for (const row of rows) {
+    const oldName = String(row.dataset.oldName || '').trim();
+    const name = row.querySelector('.cat-name').value.trim();
+    const color = row.querySelector('.cat-color').value || '#38bdf8';
+    if (!name) continue;
+    if (seen.has(name)) {
+      toast('יש שמות קטגוריה כפולים', true);
+      return;
+    }
+    seen.add(name);
+    newCategories.push({ name, color });
+    if (oldName) mapping.set(oldName, name);
+  }
+
+  const existingNames = new Set(newCategories.map(c => c.name));
+  for (const item of data.items) {
+    const current = item.category || '';
+    if (mapping.has(current)) item.category = mapping.get(current);
+    if (item.category && !existingNames.has(item.category)) item.category = '';
+  }
+
+  data.categories = normalizeCategories(newCategories, data.items);
+  saveData();
+  render();
+  el('categoriesModal').classList.remove('open');
+  toast('הקטגוריות נשמרו');
+}
+
+function clearAll(){
+  if (!confirm('למחוק את כל הפריטים והקטגוריות?')) return;
+  data = { version: 1, title: data.title || 'ציר זמן', categories: [], items: [] };
+  selectedId = null;
+  saveData();
+  render();
+  el('side').classList.remove('open');
+  toast('הכול נמחק');
+}
+function resetSample(){
+  if (!confirm('לאפס לציר זמן ריק?')) return;
+  data = clone(SAMPLE);
+  selectedId = null;
+  saveData();
+  render();
+  el('side').classList.remove('open');
+  toast('אופס לריק');
+}
+function escapeHtml(str){ return String(str ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
+function escapeAttr(str){ return escapeHtml(str).replace(/`/g,'&#96;'); }
+function shade(hex, percent){
+  const f = parseInt(String(hex).replace('#',''),16);
+  if (!Number.isFinite(f)) return hex;
+  const t = percent < 0 ? 0 : 255;
+  const p = Math.abs(percent)/100;
+  const R = f >> 16, G = f >> 8 & 0x00FF, B = f & 0x0000FF;
+  return '#' + (0x1000000 + (Math.round((t-R)*p)+R)*0x10000 + (Math.round((t-G)*p)+G)*0x100 + (Math.round((t-B)*p)+B)).toString(16).slice(1);
+}
+function toast(msg, bad=false){
+  const t = el('toast'); t.textContent = msg; t.style.background = bad ? '#450a0a' : '#052e16'; t.style.borderColor = bad ? 'rgba(248,113,113,.55)' : 'rgba(34,197,94,.5)';
+  t.classList.add('show'); clearTimeout(window.__toast); window.__toast = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+function exportSvg(){
+  const items = getFilteredItems();
+  const {min,max} = yearBounds(items);
+  const range = max-min || 1;
+  const width = 2600, leftPad = 100, rightPad = 100;
+  const drawW = width - leftPad - rightPad;
+  const x = y => leftPad + (y-min) / range * drawW;
+  const esc = escapeHtml;
+
+  const {placed, topLanes, bottomLanes} = assignTracks(items, x);
+  const laneHeight = 98;
+  const topLabelArea = 58;
+  const axisGap = 26;
+  const topCount = Math.max(1, topLanes);
+  const bottomCount = Math.max(1, bottomLanes);
+  const axisY = topLabelArea + topCount * laneHeight;
+  const height = Math.max(700, axisY + bottomCount * laneHeight + 92);
+
+  let svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`;
+  svg += `<rect width="100%" height="100%" fill="#0f172a"/>`;
+  svg += `<text x="${width-40}" y="42" text-anchor="end" font-size="28" font-family="Arial" fill="#e5e7eb" direction="rtl">בונה ציר זמן</text>`;
+  svg += `<line x1="${leftPad}" x2="${width-rightPad}" y1="${axisY}" y2="${axisY}" stroke="#cbd5e1" stroke-opacity=".8" stroke-width="2"/>`;
+
+  const step = niceStep(range);
+  const firstTick = Math.ceil(min/step)*step;
+  for(let y=firstTick; y<=max; y+=step){
+    if(y===0) continue;
+    const xx = x(y);
+    svg += `<line x1="${xx}" x2="${xx}" y1="0" y2="${height-28}" stroke="#334155" stroke-width="1"/>`;
+    svg += `<text x="${xx}" y="48" text-anchor="middle" font-size="13" font-family="Arial" fill="#cbd5e1" direction="rtl">${esc(formatYear(y))}</text>`;
+  }
+
+  for(const item of placed){
+    const color = item.color || '#38bdf8';
+    if(item.kind === 'period'){
+      const barH = item.weight >= 3 ? 48 : item.weight >= 2 ? 44 : 38;
+      const connectorH = axisGap + item.lane * laneHeight;
+      const xx = item.span.left;
+      const w = item.span.width;
+      if(item.side === 'top'){
+        const top = axisY - connectorH - barH;
+        svg += `<line x1="${xx+w/2}" x2="${xx+w/2}" y1="${top+barH}" y2="${axisY}" stroke="#94a3b8" stroke-width="2" stroke-opacity=".6"/>`;
+        svg += `<rect x="${xx}" y="${top}" width="${w}" height="${barH}" rx="${barH/2}" fill="${color}" stroke="#e5e7eb" stroke-opacity=".35"/>`;
+        svg += `<text x="${xx+w/2}" y="${top+19}" text-anchor="middle" font-size="15" font-weight="700" font-family="Arial" fill="white" direction="rtl">${esc(item.title)}</text>`;
+        svg += `<text x="${xx+w/2}" y="${top+34}" text-anchor="middle" font-size="11" font-family="Arial" fill="#dbeafe" direction="rtl">${esc(formatDate(item))}</text>`;
+      } else {
+        const top = axisY + connectorH;
+        svg += `<line x1="${xx+w/2}" x2="${xx+w/2}" y1="${axisY}" y2="${top}" stroke="#94a3b8" stroke-width="2" stroke-opacity=".6"/>`;
+        svg += `<rect x="${xx}" y="${top}" width="${w}" height="${barH}" rx="${barH/2}" fill="${color}" stroke="#e5e7eb" stroke-opacity=".35"/>`;
+        svg += `<text x="${xx+w/2}" y="${top+19}" text-anchor="middle" font-size="15" font-weight="700" font-family="Arial" fill="white" direction="rtl">${esc(item.title)}</text>`;
+        svg += `<text x="${xx+w/2}" y="${top+34}" text-anchor="middle" font-size="11" font-family="Arial" fill="#dbeafe" direction="rtl">${esc(formatDate(item))}</text>`;
+      }
+    } else {
+      const cardW = item.span.width;
+      const cardH = item.weight >= 3 ? 68 : item.weight >= 2 ? 64 : 60;
+      const dotSize = 18;
+      const connectorH = axisGap + item.lane * laneHeight;
+      const cx = item.span.startX;
+      const cardX = cx - cardW/2;
+      if(item.side === 'top'){
+        const cardY = axisY - connectorH - dotSize - 8 - cardH + dotSize/2;
+        const dotY = axisY - dotSize/2;
+        svg += `<rect x="${cardX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="16" fill="#0f172a" fill-opacity=".93" stroke="#e5e7eb" stroke-opacity=".14"/>`;
+        svg += `<line x1="${cx}" x2="${cx}" y1="${cardY+cardH+8}" y2="${dotY+dotSize/2}" stroke="#94a3b8" stroke-width="2" stroke-opacity=".6"/>`;
+        svg += `<circle cx="${cx}" cy="${axisY}" r="9" fill="${color}" stroke="#e5e7eb" stroke-width="3"/>`;
+        svg += `<text x="${cx}" y="${cardY+22}" text-anchor="middle" font-size="14" font-weight="700" font-family="Arial" fill="#f8fafc" direction="rtl">${esc(item.title)}</text>`;
+        svg += `<text x="${cx}" y="${cardY+40}" text-anchor="middle" font-size="11" font-family="Arial" fill="#cbd5e1" direction="rtl">${esc(formatDate(item))}</text>`;
+      } else {
+        const dotY = axisY - dotSize/2;
+        const cardY = axisY + dotSize/2 + connectorH + 8;
+        svg += `<circle cx="${cx}" cy="${axisY}" r="9" fill="${color}" stroke="#e5e7eb" stroke-width="3"/>`;
+        svg += `<line x1="${cx}" x2="${cx}" y1="${dotY+dotSize}" y2="${cardY-8}" stroke="#94a3b8" stroke-width="2" stroke-opacity=".6"/>`;
+        svg += `<rect x="${cardX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="16" fill="#0f172a" fill-opacity=".93" stroke="#e5e7eb" stroke-opacity=".14"/>`;
+        svg += `<text x="${cx}" y="${cardY+22}" text-anchor="middle" font-size="14" font-weight="700" font-family="Arial" fill="#f8fafc" direction="rtl">${esc(item.title)}</text>`;
+        svg += `<text x="${cx}" y="${cardY+40}" text-anchor="middle" font-size="11" font-family="Arial" fill="#cbd5e1" direction="rtl">${esc(formatDate(item))}</text>`;
+      }
+    }
+  }
+
+  svg += `</svg>`;
+  const blob = new Blob([svg], {type:'image/svg+xml;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'jewish-history-timeline.svg';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('SVG ירד');
+}
+
+el('addBtn').onclick = newItem;
+el('closeSideBtn').onclick = ()=>el('side').classList.remove('open');
+el('saveItemBtn').onclick = saveItem;
+el('deleteItemBtn').onclick = deleteItem;
+el('duplicateItemBtn').onclick = duplicateItem;
+el('exportBtn').onclick = openJsonExport;
+el('manageCategoriesBtn').onclick = openCategoriesModal;
+el('importBtn').onclick = openJsonImport;
+el('copyJsonBtn').onclick = copyJson;
+el('applyImportBtn').onclick = applyImport;
+el('closeJsonModalBtn').onclick = ()=>el('jsonModal').classList.remove('open');
+el('addCategoryRowBtn').onclick = ()=>addCategoryRow('', '#38bdf8');
+el('saveCategoriesBtn').onclick = saveCategories;
+el('closeCategoriesModalBtn').onclick = ()=>el('categoriesModal').classList.remove('open');
+el('resetSampleBtn').onclick = resetSample;
+el('printBtn').onclick = ()=>window.print();
+el('clearBtn').onclick = clearAll;
+el('svgBtn').onclick = exportSvg;
+['search','categoryFilter','kindFilter'].forEach(id => el(id).addEventListener('input', render));
+el('fCategory').addEventListener('change', () => { const c=el('fCategory').value.trim(); if(c) el('fColor').value = getCategoryColor(c); });
+el('fKind').addEventListener('change', () => { if(el('fKind').value === 'event') el('fEnd').value=''; });
+el('jsonModal').addEventListener('click', e => { if(e.target.id === 'jsonModal') el('jsonModal').classList.remove('open'); });
+el('categoriesModal').addEventListener('click', e => { if(e.target.id === 'categoriesModal') el('categoriesModal').classList.remove('open'); });
+render();
+</script>
+</body>
+</html>
